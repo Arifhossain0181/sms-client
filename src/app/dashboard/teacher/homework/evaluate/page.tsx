@@ -45,6 +45,9 @@ type StudentViewStatus = {
   viewedAt: string | null;
   marks: number | null;
   feedback: string;
+  answerText?: string | null;
+  attachmentUrl?: string | null;
+  submittedAt?: string | null;
   gradedAt: string | null;
 };
 
@@ -69,6 +72,7 @@ export default function Page() {
   const [viewFilter, setViewFilter] = useState<"ALL" | "VIEWED" | "NOT_VIEWED">("ALL");
   const [marksMap, setMarksMap] = useState<Record<string, { marks: string; feedback: string }>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [aiGradingId, setAiGradingId] = useState<string | null>(null);
 
   const urlHomeworkId = searchParams.get("homeworkId");
   const [selectedHomeworkId, setSelectedHomeworkId] = useState<string | null>(urlHomeworkId);
@@ -257,6 +261,27 @@ export default function Page() {
       marks,
       feedback: entry.feedback || undefined,
     });
+  };
+
+  const handleAiGrade = async (studentId: string) => {
+    if (!selectedHomeworkId) return;
+    setAiGradingId(studentId);
+    try {
+      const result = await homeworkService.aiGrade(selectedHomeworkId, studentId);
+      setMarksMap((previous) => ({
+        ...previous,
+        [studentId]: {
+          marks: result?.marks != null ? String(result.marks) : previous[studentId]?.marks ?? "",
+          feedback: result?.feedback ?? previous[studentId]?.feedback ?? "",
+        },
+      }));
+      toast.success("AI checked the submission and added the mark");
+      await refetch();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "AI could not grade this submission");
+    } finally {
+      setAiGradingId(null);
+    }
   };
 
   useEffect(() => {
@@ -787,18 +812,35 @@ export default function Page() {
                                   </span>
                                 </td>
                                 <td className="px-4 sm:px-6 py-4 text-center">
-                                  <motion.button
-                                    whileTap={{ scale: 0.95 }}
-                                    onClick={() => handleSubmitMark(student.id)}
-                                    disabled={submittingId === student.id || submitMarkMutation.isPending}
-                                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-500/30 hover:shadow-xl hover:shadow-indigo-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                  >
-                                    {submittingId === student.id ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    ) : (
-                                      "Save"
+                                  <div className="flex flex-wrap items-center justify-center gap-2">
+                                    {student.attachmentUrl && (
+                                      <a
+                                        href={student.attachmentUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-xs font-semibold text-indigo-600 dark:text-indigo-300 hover:underline"
+                                      >
+                                        View file
+                                      </a>
                                     )}
-                                  </motion.button>
+                                    <motion.button
+                                      whileTap={{ scale: 0.95 }}
+                                      onClick={() => handleAiGrade(student.id)}
+                                      disabled={!student.answerText && !student.attachmentUrl || aiGradingId === student.id}
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-orange-500/25 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                      {aiGradingId === student.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                                      AI Check & Mark
+                                    </motion.button>
+                                    <motion.button
+                                      whileTap={{ scale: 0.95 }}
+                                      onClick={() => handleSubmitMark(student.id)}
+                                      disabled={submittingId === student.id || submitMarkMutation.isPending}
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-500/30 hover:shadow-xl hover:shadow-indigo-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                      {submittingId === student.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Save"}
+                                    </motion.button>
+                                  </div>
                                 </td>
                               </motion.tr>
                             ))}

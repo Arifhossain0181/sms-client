@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import api from "@/lib/axios";
@@ -101,8 +101,17 @@ export default function StudentHomeworkPage() {
           params: { status: statusFilter === "ALL" ? undefined : statusFilter },
         });
         const data = unwrap<HomeworkResponse>(res);
-        setHomework(data.data ?? []);
-      } catch (err) {
+        const items = data.data ?? [];
+        setHomework(items);
+        await Promise.allSettled(
+          items
+            .filter((item) => !item.viewed)
+            .map((item) => api.patch(`/homework/${item.id}/viewed`))
+        );
+        if (items.some((item) => !item.viewed)) {
+          setHomework((current) => current.map((item) => ({ ...item, viewed: true })));
+        }
+      } catch {
         setError("Failed to load homework");
       } finally {
         setLoading(false);

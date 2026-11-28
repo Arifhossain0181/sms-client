@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
+  Pencil,
   Trash2,
   DollarSign,
   TrendingUp,
@@ -22,10 +23,19 @@ import { hasPermission } from "@/config/roles";
 import { formatTaka, cn } from "@/lib/utils";
 import { useClasses } from "@/app/modules/class/useClasses";
 import { feesService } from "@/app/modules/fees/fees.service";
+import { FeeType } from "@/app/modules/fees/fees.types";
 import { toast } from "sonner";
 
-type FeeType = "TUITION" | "ADMISSION" | "EXAM";
-const FEE_TYPES: FeeType[] = ["TUITION", "ADMISSION", "EXAM"];
+const FEE_TYPES: FeeType[] = ["CLASS_TEST", "MID_TERM", "FINAL", "MONTHLY"];
+const FEE_TYPE_LABELS: Record<FeeType, string> = {
+  CLASS_TEST: "Class Test",
+  MID_TERM: "Mid Term",
+  FINAL: "Final Fee",
+  MONTHLY: "Monthly Fee",
+  TUITION: "Tuition",
+  ADMISSION: "Admission",
+  EXAM: "Exam",
+};
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -62,6 +72,7 @@ export default function FeeStructurePage() {
   const { data: classes = [], isLoading: classesLoading } = useClasses();
 
   const [showForm, setShowForm] = useState(false);
+  const [editingFeeId, setEditingFeeId] = useState<string | null>(null);
   const [filterClass, setFilterClass] = useState("");
   const [filterType, setFilterType] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
@@ -109,6 +120,23 @@ export default function FeeStructurePage() {
     onError: () => toast.error("Failed to create fee structure"),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: (data: { id: string; classId: string; type: FeeType; title: string; amount: number; dueDate: string }) =>
+      feesService.update(data.id, {
+        classId: data.classId,
+        title: data.title,
+        type: data.type,
+        amount: data.amount,
+        dueDate: data.dueDate,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["fees"] });
+      toast.success("Fee updated!");
+      resetForm();
+    },
+    onError: () => toast.error("Failed to update fee"),
+  });
+
   const bulkMutation = useMutation({
     mutationFn: (data: { classId: string; type: FeeType; title: string; amount: number; dueDate: string }) =>
       feesService.bulkCreate({
@@ -136,12 +164,23 @@ export default function FeeStructurePage() {
   });
 
   const resetForm = () => {
+    setEditingFeeId(null);
     setFormClassId("");
     setFormType("TUITION");
     setFormTitle("");
     setFormAmount("");
     setFormDueDate("");
     setShowForm(false);
+  };
+
+  const startEditing = (fee: (typeof fees)[number]) => {
+    setEditingFeeId(fee.id);
+    setFormClassId(fee.student?.class?.id ?? "");
+    setFormType((FEE_TYPES.includes(fee.feeType as FeeType) ? fee.feeType : "MONTHLY") as FeeType);
+    setFormTitle(fee.title);
+    setFormAmount(String(fee.amount));
+    setFormDueDate(fee.dueDate ? fee.dueDate.slice(0, 10) : "");
+    setShowForm(true);
   };
 
   const handleBulk = () => {
@@ -157,6 +196,17 @@ export default function FeeStructurePage() {
 
   const handleSingleCreate = () => {
     if (!formClassId || !formTitle || !formAmount || !formDueDate) return;
+    if (editingFeeId) {
+      updateMutation.mutate({
+        id: editingFeeId,
+        classId: formClassId,
+        type: formType,
+        title: formTitle,
+        amount: parseFloat(formAmount),
+        dueDate: formDueDate,
+      });
+      return;
+    }
     createMutation.mutate({
       classId: formClassId,
       type: formType,
@@ -256,7 +306,7 @@ export default function FeeStructurePage() {
                     <select value={formType} onChange={(e) => setFormType(e.target.value as FeeType)}
                       className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                       {FEE_TYPES.map((t) => (
-                        <option key={t} value={t}>{t}</option>
+                        <option key={t} value={t}>{FEE_TYPE_LABELS[t]}</option>
                       ))}
                     </select>
                   </div>
@@ -279,14 +329,14 @@ export default function FeeStructurePage() {
                 <div className="flex items-center gap-3">
                   <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} type="submit" disabled={createMutation.isPending || bulkMutation.isPending || !formClassId}
                     className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-blue-500/30 hover:from-blue-700 hover:to-indigo-700 transition-all disabled:opacity-50">
-                    {createMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    Create Single
+                    {createMutation.isPending || updateMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : editingFeeId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                    {editingFeeId ? "Save Changes" : "Create Single"}
                   </motion.button>
-                  <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} type="button" onClick={handleBulk} disabled={createMutation.isPending || bulkMutation.isPending || !formClassId}
+                  {!editingFeeId && <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} type="button" onClick={handleBulk} disabled={createMutation.isPending || bulkMutation.isPending || !formClassId}
                     className="inline-flex items-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg shadow-emerald-500/30 hover:from-emerald-700 hover:to-teal-700 transition-all disabled:opacity-50">
                     {bulkMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <GraduationCap className="w-4 h-4" />}
                     Bulk Create for Class
-                  </motion.button>
+                  </motion.button>}
                 </div>
               </form>
             </motion.div>
@@ -311,8 +361,8 @@ export default function FeeStructurePage() {
             <select value={filterType} onChange={(e) => setFilterType(e.target.value)}
               className="w-full pl-10 pr-8 py-2.5 bg-slate-50 dark:bg-slate-800 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 appearance-none transition-all cursor-pointer">
               <option value="">All Types</option>
-              {FEE_TYPES.map((t) => (
-                <option key={t} value={t}>{t}</option>
+                  {FEE_TYPES.map((t) => (
+                    <option key={t} value={t}>{FEE_TYPE_LABELS[t]}</option>
               ))}
             </select>
           </div>
@@ -379,9 +429,10 @@ export default function FeeStructurePage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300 ring-1 ring-blue-200 dark:ring-blue-500/30">
-                            {fee.month}
+                            {FEE_TYPE_LABELS[fee.feeType as FeeType] ?? fee.feeType}
                           </span>
                         </td>
+                        <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 whitespace-nowrap">{fee.title || "—"}</td>
                         <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">{formatTaka(fee.amount)}</td>
                         <td className="px-4 py-3.5 font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{formatTaka(fee.paidAmount)}</td>
                         <td className="px-4 py-3.5 font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">{formatTaka(fee.dueAmount)}</td>
@@ -392,13 +443,18 @@ export default function FeeStructurePage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
-                          {canManage && (
+                          {canManage && <div className="flex items-center gap-2">
+                            <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => startEditing(fee)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:hover:bg-blue-500/20 dark:text-blue-300 text-xs font-semibold transition-colors">
+                              <Pencil className="w-3.5 h-3.5" />
+                              Edit
+                            </motion.button>
                             <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} onClick={() => { if (confirm("Delete this fee record?")) deleteMutation.mutate(fee.id); }}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 dark:text-rose-300 text-xs font-semibold transition-colors">
                               <Trash2 className="w-3.5 h-3.5" />
                               Delete
                             </motion.button>
-                          )}
+                          </div>}
                         </td>
                       </motion.tr>
                     );

@@ -298,7 +298,10 @@ export default function Page() {
       if (editingHomework) {
         await updateMutation.mutateAsync({ id: editingHomework.id, data: payload });
       } else {
-        await createMutation.mutateAsync(payload);
+        const createdHomework = await createMutation.mutateAsync(payload);
+        closeModal();
+        router.push(`/dashboard/teacher/homework/evaluate?homeworkId=${createdHomework.id}`);
+        return;
       }
       closeModal();
     } catch {
@@ -325,7 +328,9 @@ export default function Page() {
     }
   };
 
-  const formSelectedClass = availableClasses.find((cls) => cls.id === formSectionId);
+  const formSelectedClass = availableClasses.find((cls) =>
+    cls.sections?.some((section) => section.id === formSectionId)
+  );
   const formAvailableSubjects = useMemo(() => {
     const allSubjects = Array.isArray(subjects) ? subjects : [];
     if (!formSelectedClass) return allSubjects;

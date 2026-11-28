@@ -14,6 +14,7 @@ import {
   MonthlyAnalyticsResponse,
   AccountantDashboardOverviewResponse,
   BulkCreatePayload,
+  UpdateFeePayload,
 } from "./fees.types";
 
 
@@ -129,6 +130,13 @@ export const feesService = {
   create: async (data: CreateFeePayload): Promise<Fee> => {
     const dueDay = new Date(data.dueDate).getDate();
     const res = await api.post("/fees", { ...data, dueDay });
+    const payload = res.data?.data ?? res.data;
+    return mapFee(payload);
+  },
+
+  update: async (id: string, data: UpdateFeePayload): Promise<Fee> => {
+    const dueDay = data.dueDate ? new Date(data.dueDate).getDate() : undefined;
+    const res = await api.patch(`/fees/${id}`, { ...data, ...(dueDay ? { dueDay } : {}) });
     const payload = res.data?.data ?? res.data;
     return mapFee(payload);
   },

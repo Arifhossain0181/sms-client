@@ -1,4 +1,5 @@
 export type FeeStatus = "PAID" | "UNPAID" | "PARTIAL";
+export type FeeType = "CLASS_TEST" | "MID_TERM" | "FINAL" | "MONTHLY" | "TUITION" | "ADMISSION" | "EXAM";
 
 export interface Fee {
   id: string;
@@ -28,9 +29,17 @@ export interface CreateFeePayload {
   studentId?: string;
   classId: string;
   title: string;
-  type: "TUITION" | "ADMISSION" | "EXAM";
+  type: FeeType;
   amount: number;
   dueDate: string;
+}
+
+export interface UpdateFeePayload {
+  classId?: string;
+  title?: string;
+  type?: FeeType;
+  amount?: number;
+  dueDate?: string;
 }
 
 export interface PayFeePayload {
@@ -42,7 +51,7 @@ export interface PayFeePayload {
 
 export interface CashPaymentPayload {
   studentId: string;
-  type: "TUITION" | "ADMISSION" | "EXAM";
+  type: FeeType;
   amountPaid: number;
   dueDate?: string;
   transactionId?: string;
@@ -148,7 +157,7 @@ export interface AccountantDashboardOverviewResponse {
 
 export interface BulkCreatePayload {
   classId: string;
-  type: "TUITION" | "ADMISSION" | "EXAM";
+  type: FeeType;
   title: string;
   amount: number;
   dueDate: string;

@@ -63,6 +63,9 @@ export interface EvaluationDetails {
     viewedAt: string | null;
     marks: number | null;
     feedback: string;
+    answerText?: string | null;
+    attachmentUrl?: string | null;
+    submittedAt?: string | null;
     gradedAt: string | null;
   }[];
   stats: {

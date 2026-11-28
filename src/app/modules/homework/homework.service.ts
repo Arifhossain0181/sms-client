@@ -60,6 +60,11 @@ export const homeworkService = {
     return res.data?.data ?? res.data;
   },
 
+  aiGrade: async (homeworkId: string, studentId: string) => {
+    const res = await api.post(`/homework/${homeworkId}/ai-grade`, { studentId });
+    return res.data?.data ?? res.data;
+  },
+
   getSubmissions: async (homeworkId: string) => {
     const res = await api.get(`/homework/${homeworkId}/submissions`);
     return res.data?.data ?? res.data;
