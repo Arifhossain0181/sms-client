@@ -29,7 +29,7 @@ interface IRagQueryApiResponse {
   data: IRagQueryResult;
 }
 
-interface IRagStats {
+export interface IRagStats {
   totalActiveDocuments: number;
   totalStudents: number;
   totalTeachers: number;
@@ -41,23 +41,48 @@ interface IRagStatsApiResponse {
   data: IRagStats;
 }
 
+export interface IRagIngestResult {
+  success: boolean;
+  studentsIndexed: number;
+  teachersIndexed: number;
+  message: string;
+}
+
 interface IRagIngestApiResponse {
-  data: unknown;
+  data: IRagIngestResult;
+}
+
+export interface IRagRequestOptions {
+  baseURL?: string;
+  headers?: Record<string, string>;
 }
 
 export const queryRagService = async (
-  payload: IRagQueryPayload
+  payload: IRagQueryPayload,
+  options?: IRagRequestOptions
 ): Promise<IRagQueryResult> => {
-  const response = await api.post<IRagQueryApiResponse>("/rag/query", payload);
+  const response = await api.post<IRagQueryApiResponse>(
+    "/rag/query",
+    payload,
+    options
+  );
   return response.data.data;
 };
 
-export const getRagStats = async (): Promise<IRagStats> => {
-  const response = await api.get<IRagStatsApiResponse>("/rag/stats");
+export const getRagStats = async (
+  options?: IRagRequestOptions
+): Promise<IRagStats> => {
+  const response = await api.get<IRagStatsApiResponse>("/rag/stats", options);
   return response.data.data;
 };
 
-export const ingestSchoolData = async (): Promise<unknown> => {
-  const response = await api.post<IRagIngestApiResponse>("/rag/ingest");
+export const ingestSchoolData = async (
+  options?: IRagRequestOptions
+): Promise<IRagIngestResult> => {
+  const response = await api.post<IRagIngestApiResponse>(
+    "/rag/ingest",
+    {},
+    options
+  );
   return response.data.data;
 };
