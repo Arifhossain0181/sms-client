@@ -138,7 +138,7 @@ export const queryRagAction = async (
     const result = await queryRagService(
       {
         query: normalizedQuery,
-        limit: 5,
+        limit: 10,
         ...(type ? { type } : {}),
       },
       { baseURL }

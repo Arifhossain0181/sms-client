@@ -1,6 +1,6 @@
 import api from "@/lib/axios";
 
-export type RagDocumentType = "student" | "teacher" | "all";
+export type RagDocumentType = "student" | "teacher" | "exam" | "all";
 
 export interface IRagQueryPayload {
   query: string;
@@ -11,7 +11,7 @@ export interface IRagQueryPayload {
 
 export interface IRagSource {
   id: string;
-  sourceType: "Student Data" | "Teacher Data";
+  sourceType: "Student Data" | "Teacher Data" | "Exam Data";
   sourceId: string;
   sourceLevel: string;
   content: string;
@@ -33,6 +33,7 @@ export interface IRagStats {
   totalActiveDocuments: number;
   totalStudents: number;
   totalTeachers: number;
+  totalExams?: number;
 }
 
 interface IRagStatsApiResponse {
@@ -45,6 +46,7 @@ export interface IRagIngestResult {
   success: boolean;
   studentsIndexed: number;
   teachersIndexed: number;
+  examsIndexed?: number;
   message: string;
 }
 

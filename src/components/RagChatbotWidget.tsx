@@ -40,7 +40,7 @@ interface SampleQuery {
   label: string;
   query: string;
   type: RagDocumentType;
-  category: "student" | "teacher" | "all";
+  category: "student" | "teacher" | "exam";
 }
 
 const ADMIN_INGEST_ROLES = new Set(["SCHOOL_ADMIN", "SUPER_ADMIN", "ADMIN"]);
@@ -59,16 +59,16 @@ const SAMPLE_QUERIES: SampleQuery[] = [
     category: "teacher",
   },
   {
-    label: "Math teacher",
-    query: "Tell me about teacherMath",
-    type: "teacher",
-    category: "teacher",
+    label: "Exam info",
+    query: "Tell me about MID exam and schedules",
+    type: "exam",
+    category: "exam",
   },
   {
-    label: "Experienced teachers",
-    query: "Who are the most experienced teachers?",
-    type: "teacher",
-    category: "teacher",
+    label: "School count",
+    query: "How many students and teachers are in the school?",
+    type: "all",
+    category: "student",
   },
 ];
 
@@ -76,6 +76,7 @@ const TYPE_FILTERS: Array<{ value: RagDocumentType; label: string }> = [
   { value: "all", label: "All" },
   { value: "student", label: "Students" },
   { value: "teacher", label: "Teachers" },
+  { value: "exam", label: "Exams" },
 ];
 
 let messageCounter = 0;
@@ -157,9 +158,6 @@ export default function RagChatbotWidget() {
     if (!queryText || isQuerying) return;
 
     const activeType = overrideType ?? selectedType;
-    if (overrideType) {
-      setSelectedType(overrideType);
-    }
 
     const userMsg: ChatMessage = {
       id: createMessageId("user"),
@@ -228,7 +226,7 @@ export default function RagChatbotWidget() {
           {
             id: createMessageId("ingest"),
             role: "assistant",
-            content: `Knowledge base updated: ${result.data.studentsIndexed} students and ${result.data.teachersIndexed} teachers indexed.`,
+            content: `Knowledge base updated: ${result.data.studentsIndexed} students, ${result.data.teachersIndexed} teachers, and ${result.data.examsIndexed ?? 0} exams indexed.`,
           },
         ]);
         const statsRes = await getRagStatsAction();
@@ -288,8 +286,8 @@ export default function RagChatbotWidget() {
                   </div>
                   <p className="text-[11px] text-white/80">
                     {stats
-                      ? `${stats.totalStudents} students · ${stats.totalTeachers} teachers indexed`
-                      : "Ask about students & teachers"}
+                      ? `${stats.totalStudents} students · ${stats.totalTeachers} teachers · ${stats.totalExams ?? 0} exams`
+                      : "Ask about students, teachers & exams"}
                   </p>
                 </div>
               </div>
@@ -401,6 +399,8 @@ export default function RagChatbotWidget() {
                           <span className="flex items-center gap-2">
                             {sample.category === "student" ? (
                               <GraduationCap className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+                            ) : sample.category === "exam" ? (
+                              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
                             ) : (
                               <Users className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                             )}
@@ -530,7 +530,7 @@ export default function RagChatbotWidget() {
                 type="text"
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                placeholder="Ask about a student or teacher..."
+                placeholder="Ask about students, teachers, or exams..."
                 disabled={isQuerying}
                 className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-500 dark:focus:bg-slate-900"
               />
