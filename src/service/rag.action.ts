@@ -1,8 +1,9 @@
 "use server";
 
 import axios from "axios";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import api from "@/lib/axios";
+import { resolveServerApiBaseUrl } from "@/lib/server-api-url";
 import type { Role } from "@/tyPes/auth.tyPes";
 import {
   getRagStats,
@@ -75,25 +76,6 @@ const getErrorMessage = (error: unknown, fallback = "Failed to query school data
   }
 
   return error instanceof Error ? error.message : fallback;
-};
-
-const resolveServerApiBaseUrl = async (): Promise<string> => {
-  if (process.env.RAG_API_URL) {
-    return process.env.RAG_API_URL;
-  }
-
-  try {
-    const headerStore = await headers();
-    const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host") ?? "";
-    const hostname = host.split(":")[0]?.toLowerCase();
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return "http://localhost:5000/api/v1";
-    }
-  } catch {
-    // Fallback to configured URL if request headers are unavailable
-  }
-
-  return process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
 };
 
 const fetchAuthenticatedUserRole = async (

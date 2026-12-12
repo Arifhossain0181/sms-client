@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,9 +9,17 @@ import { toast } from "sonner";
 import { jwtDecode } from "jwt-decode";
 import { loginSchema, LoginFormData } from "@/lib/validtation";
 import { authService } from "@/service/auth.service";
+import { demoLoginAction, type DemoLoginRole } from "@/service/auth.action";
 import { useAuthStore } from "@/store/authstore";
 import { motion } from "framer-motion";
-import { GraduationCap, ShieldCheck, BookOpenCheck } from "lucide-react";
+import {
+  BookOpenCheck,
+  Building2,
+  Crown,
+  GraduationCap,
+  Loader2,
+  ShieldCheck,
+} from "lucide-react";
 import api from "@/lib/axios";
 
 const getErrorMessage = (err: unknown, fallback: string) => {
@@ -49,10 +57,24 @@ const getSafeRedirectTarget = (redirect: string | null) => {
   return redirect;
 };
 
+const ROLE_REDIRECTS: Record<string, string> = {
+  SUPER_ADMIN: "/dashboard/super-admin",
+  SCHOOL_ADMIN: "/dashboard/school-admin",
+  ACCOUNTANT: "/dashboard/accountant",
+  TEACHER: "/dashboard/teacher",
+  STUDENT: "/dashboard/student",
+  PARENT: "/dashboard/parent",
+  EXAM_CONTROLLER: "/dashboard/exam-controller",
+  HR: "/dashboard/hr",
+};
+
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser } = useAuthStore();
+  const [demoLoadingRole, setDemoLoadingRole] = useState<DemoLoginRole | null>(
+    null
+  );
   const {
     register,
     handleSubmit,
@@ -63,21 +85,20 @@ export default function LoginForm() {
     const decoded = parseCookieToken();
     if (!decoded?.role) return;
 
-    const roleRedirects: Record<string, string> = {
-      SUPER_ADMIN: "/dashboard/super-admin",
-      SCHOOL_ADMIN: "/dashboard/school-admin",
-      ACCOUNTANT: "/dashboard/accountant",
-      TEACHER: "/dashboard/teacher",
-      STUDENT: "/dashboard/student",
-      PARENT: "/dashboard/parent",
-      EXAM_CONTROLLER: "/dashboard/exam-controller",
-      HR: "/dashboard/hr",
-    };
-
     const redirect = getSafeRedirectTarget(searchParams.get("redirect"));
-    const target = redirect || roleRedirects[decoded.role] || "/dashboard";
+    const target = redirect || ROLE_REDIRECTS[decoded.role] || "/dashboard";
     router.replace(target);
   }, [router, searchParams]);
+
+  const redirectAfterLogin = (role?: string) => {
+    const redirect = getSafeRedirectTarget(searchParams.get("redirect"));
+    if (redirect) {
+      router.push(redirect);
+      return;
+    }
+
+    router.push(ROLE_REDIRECTS[role ?? ""] || "/dashboard");
+  };
 
   const onSubmit = async (data: LoginFormData) => {
     try {
@@ -107,26 +128,34 @@ export default function LoginForm() {
       }
 
       toast.success("Login successful");
-      const redirect = getSafeRedirectTarget(searchParams.get("redirect"));
-      if (redirect) {
-        router.push(redirect);
+      redirectAfterLogin(user?.role);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Login failed"));
+    }
+  };
+
+  const handleDemoLogin = async (role: DemoLoginRole) => {
+    if (demoLoadingRole || isSubmitting) return;
+
+    setDemoLoadingRole(role);
+    try {
+      const result = await demoLoginAction(role);
+      if (!result.success || !result.data) {
+        toast.error(result.error || "Quick login failed");
         return;
       }
 
-      const roleRedirects: Record<string, string> = {
-        SUPER_ADMIN: "/dashboard/super-admin",
-        SCHOOL_ADMIN: "/dashboard/school-admin",
-        ACCOUNTANT: "/dashboard/accountant",
-        TEACHER: "/dashboard/teacher",
-        STUDENT: "/dashboard/student",
-        PARENT: "/dashboard/parent",
-        EXAM_CONTROLLER: "/dashboard/exam-controller",
-        HR: "/dashboard/hr",
-      };
-
-      router.push(roleRedirects[user?.role ?? ""] || "/dashboard");
+      const { accessToken, refreshToken, user } = result.data;
+      authService.persistTokens(accessToken, refreshToken);
+      setUser(user);
+      toast.success(
+        `Signed in as ${role === "SUPER_ADMIN" ? "Super Admin" : "School Admin"}`
+      );
+      redirectAfterLogin(user.role);
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, "Login failed"));
+      toast.error(getErrorMessage(err, "Quick login failed"));
+    } finally {
+      setDemoLoadingRole(null);
     }
   };
 
@@ -234,12 +263,47 @@ export default function LoginForm() {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || demoLoadingRole !== null}
               className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-500/30 transition hover:bg-emerald-700 disabled:opacity-50"
             >
               {isSubmitting ? "Signing in..." : "Login"}
             </button>
           </form>
+
+          <div className="mt-6 border-t border-slate-200/80 pt-5">
+            <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Quick Demo Login
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => handleDemoLogin("SUPER_ADMIN")}
+                disabled={isSubmitting || demoLoadingRole !== null}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {demoLoadingRole === "SUPER_ADMIN" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Crown className="h-4 w-4 text-amber-600" />
+                )}
+                Super Admin
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleDemoLogin("SCHOOL_ADMIN")}
+                disabled={isSubmitting || demoLoadingRole !== null}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {demoLoadingRole === "SCHOOL_ADMIN" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Building2 className="h-4 w-4 text-emerald-600" />
+                )}
+                School Admin
+              </button>
+            </div>
+          </div>
 
           <p className="mt-5 text-center text-sm text-slate-500">
             New student?{" "}
