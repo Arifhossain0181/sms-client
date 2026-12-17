@@ -68,7 +68,13 @@ const ROLE_REDIRECTS: Record<string, string> = {
   HR: "/dashboard/hr",
 };
 
-export default function LoginForm() {
+interface LoginFormProps {
+  demoCredentialsConfigured: Record<DemoLoginRole, boolean>;
+}
+
+export default function LoginForm({
+  demoCredentialsConfigured,
+}: LoginFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUser } = useAuthStore();
@@ -270,40 +276,46 @@ export default function LoginForm() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-200/80 pt-5">
-            <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Quick Demo Login
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => handleDemoLogin("SUPER_ADMIN")}
-                disabled={isSubmitting || demoLoadingRole !== null}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {demoLoadingRole === "SUPER_ADMIN" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Crown className="h-4 w-4 text-amber-600" />
+          {Object.values(demoCredentialsConfigured).some(Boolean) && (
+            <div className="mt-6 border-t border-slate-200/80 pt-5">
+              <p className="mb-3 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Quick Demo Login
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {demoCredentialsConfigured.SUPER_ADMIN && (
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLogin("SUPER_ADMIN")}
+                    disabled={isSubmitting || demoLoadingRole !== null}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {demoLoadingRole === "SUPER_ADMIN" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Crown className="h-4 w-4 text-amber-600" />
+                    )}
+                    Super Admin
+                  </button>
                 )}
-                Super Admin
-              </button>
 
-              <button
-                type="button"
-                onClick={() => handleDemoLogin("SCHOOL_ADMIN")}
-                disabled={isSubmitting || demoLoadingRole !== null}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {demoLoadingRole === "SCHOOL_ADMIN" ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Building2 className="h-4 w-4 text-emerald-600" />
+                {demoCredentialsConfigured.SCHOOL_ADMIN && (
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLogin("SCHOOL_ADMIN")}
+                    disabled={isSubmitting || demoLoadingRole !== null}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {demoLoadingRole === "SCHOOL_ADMIN" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Building2 className="h-4 w-4 text-emerald-600" />
+                    )}
+                    School Admin
+                  </button>
                 )}
-                School Admin
-              </button>
+              </div>
             </div>
-          </div>
+          )}
 
           <p className="mt-5 text-center text-sm text-slate-500">
             New student?{" "}
